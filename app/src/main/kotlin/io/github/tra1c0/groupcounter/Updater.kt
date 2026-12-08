@@ -33,9 +33,9 @@ class Updater(private val activity: Activity) {
         if (silent && System.currentTimeMillis() - prefs.getLong("last_check", 0) < 24 * 3600_000L) return
         thread(name = "gc-update-check") {
             val result = runCatching { latest() }
-            prefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
+            if (result.isSuccess) prefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
             main.post {
-                if (activity.isFinishing) return@post
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 result.onSuccess { rel ->
                     when {
                         rel != null && isNewer(rel.version, BuildConfig.VERSION_NAME) -> offer(rel)
@@ -146,7 +146,8 @@ class Updater(private val activity: Activity) {
                 target
             }
             main.post {
-                dialog.dismiss()
+                if (activity.isFinishing || activity.isDestroyed) return@post
+                runCatching { dialog.dismiss() }
                 result.onSuccess { install(it) }.onFailure { toast("Download fehlgeschlagen: ${it.message}") }
             }
         }

@@ -17,8 +17,9 @@ import java.nio.ByteOrder
 object AudioDecoder {
     const val MAX_MINUTES = 15
 
-    class Decoded(val pcm: ShortArray, val channels: Int, val sampleRate: Int) {
-        val frames get() = pcm.size / channels
+    /** [pcm] may be longer than needed; only the first [samples] values are audio. */
+    class Decoded(val pcm: ShortArray, val samples: Int, val channels: Int, val sampleRate: Int) {
+        val frames get() = samples / channels
         val durationMs get() = (frames * 1000L / sampleRate).toInt()
 
         fun mono(): FloatArray {
@@ -63,7 +64,6 @@ object AudioDecoder {
             var outChannels = 0
             val estimate = if (durationUs > 0) (durationUs / 1e6 * rate * minOf(srcChannels, 2) * 1.02).toInt() else 0
             val buf = Growable(estimate)
-            val maxFrames = MAX_MINUTES * 60L * rate
 
             val codec = MediaCodec.createDecoderByType(mime)
             try {
@@ -129,7 +129,7 @@ object AudioDecoder {
                             }
                             codec.releaseOutputBuffer(oi, false)
                             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
-                            if (buf.size / outChannels > maxFrames) throw IOException("Datei länger als $MAX_MINUTES Minuten")
+                            if (buf.size / outChannels > MAX_MINUTES * 60L * rate) throw IOException("Datei länger als $MAX_MINUTES Minuten")
                         }
                     }
                 }
@@ -139,7 +139,8 @@ object AudioDecoder {
             }
             if (outChannels == 0 || buf.size == 0) throw IOException("Datei enthält kein dekodierbares Audio")
             progress(1.0)
-            return Decoded(buf.data.copyOf(buf.size - buf.size % outChannels), outChannels, rate)
+            // No final copy: a 15-minute stereo file would briefly need twice its ~170 MB.
+            return Decoded(buf.data, buf.size - buf.size % outChannels, outChannels, rate)
         } finally {
             extractor.release()
         }

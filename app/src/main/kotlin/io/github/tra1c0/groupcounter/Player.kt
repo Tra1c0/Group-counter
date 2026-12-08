@@ -17,8 +17,8 @@ import kotlin.concurrent.thread
  * Each play() starts a fresh AudioTrack. That keeps the track's frame counter and timestamps
  * starting at 0 for every session, so no flush semantics are involved.
  */
-class Player(private val pcm: ShortArray, private val channels: Int, val sampleRate: Int) {
-    val frames = pcm.size / channels
+class Player(private val pcm: ShortArray, samples: Int, private val channels: Int, val sampleRate: Int) {
+    val frames = samples / channels
     private val main = Handler(Looper.getMainLooper())
     private val lock = Any()
     private var track: AudioTrack? = null
@@ -38,6 +38,8 @@ class Player(private val pcm: ShortArray, private val channels: Int, val sampleR
     var onEnded: (() -> Unit)? = null
     /** Playback stopped by an AudioTrack error (device removed, track dead). */
     var onError: ((String) -> Unit)? = null
+    /** The device refused the chosen speed on a new track; playback fell back to 1.0×. */
+    var onSpeedReset: (() -> Unit)? = null
 
     val isPlaying get() = running
 
@@ -100,7 +102,10 @@ class Player(private val pcm: ShortArray, private val channels: Int, val sampleR
         loopStart = msToFrame(startMs)
         loopEnd = msToFrame(endMs)
         val pos = positionFrames()
-        if (pos < loopStart || pos >= loopEnd) seekMs(startMs)
+        // The writer runs up to one buffer ahead of what is heard; if it already passed B it would
+        // play on to the end of the file before wrapping, so restart at A in that case too.
+        val ahead = synchronized(lock) { running && cursor >= loopEnd }
+        if (pos < loopStart || pos >= loopEnd || ahead) seekMs(startMs)
     }
 
     /** Pitch-preserving speed. Returns false when the device refuses it. */
@@ -151,7 +156,10 @@ class Player(private val pcm: ShortArray, private val channels: Int, val sampleR
 
     private fun startSession(from: Int) {
         val t = buildTrack()
-        if (speed != 1f) runCatching { apply(t) }.onFailure { speed = 1f }
+        if (speed != 1f) runCatching { apply(t) }.onFailure {
+            speed = 1f
+            main.post { onSpeedReset?.invoke() }
+        }
         synchronized(lock) {
             track = t
             written = 0
@@ -196,7 +204,7 @@ class Player(private val pcm: ShortArray, private val channels: Int, val sampleR
                     }
                     continue
                 }
-                if (playedTrackFrames() >= written) {
+                if (synchronized(lock) { playedTrackFrames() >= written }) {
                     main.post {
                         if (track === t) {
                             stopSession()

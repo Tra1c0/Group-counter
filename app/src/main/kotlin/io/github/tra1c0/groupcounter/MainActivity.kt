@@ -49,6 +49,7 @@ import io.github.tra1c0.groupcounter.core.Section
 import io.github.tra1c0.groupcounter.core.SectionStatus
 import io.github.tra1c0.groupcounter.core.SongAnalysis
 import java.util.Locale
+import java.util.concurrent.CancellationException
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
@@ -333,6 +334,7 @@ class MainActivity : Activity(), TimelineView.Listener {
     private fun open(uri: Uri) {
         player?.release()
         player = null
+        playbackStopped()
         base = null
         analysis = null
         source = null
@@ -362,6 +364,8 @@ class MainActivity : Activity(), TimelineView.Listener {
         fun step(label: String, from: Double, to: Double): (Double) -> Unit {
             var last = 0L
             return { f ->
+                // A newer file was opened: stop this analysis and free its buffers.
+                if (token != jobToken) throw CancellationException()
                 val now = SystemClock.uptimeMillis()
                 if (now - last > 80 || f >= 1.0) {
                     last = now
@@ -388,6 +392,8 @@ class MainActivity : Activity(), TimelineView.Listener {
                     if (token != jobToken) return@post
                     loaded(SourceInfo(uri, name, size, sha), decoded, envelope, result, seconds)
                 }
+            } catch (e: CancellationException) {
+                // superseded by a newer file
             } catch (e: Throwable) {
                 main.post {
                     if (token != jobToken) return@post
@@ -436,19 +442,20 @@ class MainActivity : Activity(), TimelineView.Listener {
         }
         unitButton.text = if (unit == CountUnit.HITS) "Einheit: Anschläge" else "Einheit: Rasterschritte"
         analysis = Analyzer.regroup(result, mode, corrections)
-        player = Player(decoded.pcm, decoded.channels, decoded.sampleRate).also { p ->
+        player = Player(decoded.pcm, decoded.samples, decoded.channels, decoded.sampleRate).also { p ->
             p.onEnded = {
-                playButton.text = "▶  Abspielen"
-                timeline.playing = false
-                abandonFocus()
+                playbackStopped()
                 showPosition(p.positionMs())
             }
             p.onError = { msg ->
-                playButton.text = "▶  Abspielen"
-                timeline.playing = false
-                abandonFocus()
+                playbackStopped()
                 stateText.text = "Transportfehler: $msg"
                 stateText.setTextColor(0xFFE57373.toInt())
+            }
+            p.onSpeedReset = {
+                speedIndex = 0
+                speedButton.text = "Tempo " + speedLabels[0]
+                toast("Tempo zurück auf 1,0×: Gerät lehnt das gewählte Tempo ab")
             }
         }
         timeline.durationMs = result.durationMs
@@ -478,9 +485,7 @@ class MainActivity : Activity(), TimelineView.Listener {
         val p = player ?: return
         if (p.isPlaying) {
             p.pause()
-            playButton.text = "▶  Abspielen"
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            abandonFocus()
+            playbackStopped()
             showPosition(p.positionMs())
         } else {
             requestFocus()
@@ -490,6 +495,14 @@ class MainActivity : Activity(), TimelineView.Listener {
             timeline.postOnAnimation(ticker)
         }
         timeline.playing = p.isPlaying
+    }
+
+    /** UI state after playback stopped for any reason (pause, end, error, new file). */
+    private fun playbackStopped() {
+        playButton.text = "▶  Abspielen"
+        timeline.playing = false
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        abandonFocus()
     }
 
     private fun skip(deltaMs: Int) {
@@ -553,7 +566,8 @@ class MainActivity : Activity(), TimelineView.Listener {
         timeText.text = TimelineView.formatTime(ms) + " / " + TimelineView.formatTime(timeline.durationMs, false)
         val a = analysis ?: return
         val r = CountDisplay.at(a, ms, unit)
-        if (r != lastReadout) showReadout(r)
+        // Count-in text depends on the position, not only on the readout.
+        if (r != lastReadout || r.status == CountStatus.OUTSIDE || r.status == CountStatus.UPCOMING) showReadout(r)
     }
 
     private fun showReadout(r: CountReadout?) {
@@ -694,6 +708,7 @@ class MainActivity : Activity(), TimelineView.Listener {
     private fun toggleBoundary() {
         val t = targetHit() ?: return toast("Erst einen Anschlag in der Zeitleiste antippen")
         val (s, i) = locate(t) ?: return
+        if (s.hits.size < 3) return toast(SHORT_SECTION)
         if (i == 0) return toast("Der erste Anschlag eines Abschnitts beginnt immer eine Gruppe")
         applyCorrection(withStart(corrections, t, !isStart(s, i)))
     }
@@ -701,6 +716,7 @@ class MainActivity : Activity(), TimelineView.Listener {
     private fun split() {
         val t = targetHit() ?: return toast("Erst einen Anschlag antippen: dort beginnt die neue Gruppe")
         val (s, i) = locate(t) ?: return
+        if (s.hits.size < 3) return toast(SHORT_SECTION)
         if (i == 0 || isStart(s, i)) return toast("Hier beginnt schon eine Gruppe")
         applyCorrection(withStart(corrections, t, true))
     }
@@ -824,5 +840,6 @@ class MainActivity : Activity(), TimelineView.Listener {
     companion object {
         private const val REQ_OPEN = 1
         private const val REQ_EXPORT = 2
+        private const val SHORT_SECTION = "Abschnitt mit weniger als 3 Anschlägen: keine Gruppen möglich"
     }
 }
