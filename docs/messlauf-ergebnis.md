@@ -2,10 +2,19 @@
 
 Werkzeug: `tools/messlauf.py`, Bewertung mit `werkzeuge/auswerten.py` aus dem Kit.
 
+## Ablation (Gruppierungs-Hinweise)
+
+| Modus | Folge exakt | Onset-F1 ±25 ms | Grenzen-F1 ±50 ms | Editierdistanz | Zyklus (rotationsinvariant) | Gruppen auf Kontrollen |
+|---|---|---|---|---|---|---|
+| `gap` | 4/11 | 0.995 | 0.523 | 49 | 0/11 | 0 |
+| `accent` | 9/11 | 0.995 | 0.992 | 4 | 0/11 | 0 |
+| `both` | 9/11 | 0.995 | 0.992 | 4 | 0/11 | 0 |
+| `both+cycle` | 10/11 | 0.995 | 0.992 | 4 | 10/11 | 0 |
+
 ## Modus `gap`
 
 - Komplette Folge exakt: **4/11** (Enthaltungen zählen als verfehlt; davon Enthaltungen: 5)
-- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2])
+- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2]); streng (¼ des kleinsten Referenz-IOI je Clip): 0.995
 - Interne Grenzen F1: 0.523 bei ±25 ms, **0.523** bei ±50 ms
 - Editierdistanz der Hit-Zahlen, Summe: 49; Zyklus bis auf Rotation richtig: 0/11
 - Kontrollen: 08-gleichfoermig: ambiguous (erwartet ambiguous); 09-nur-drums: no_target (erwartet no_target); feste Gruppen auf Kontrollen: 0
@@ -29,7 +38,7 @@ Werkzeug: `tools/messlauf.py`, Bewertung mit `werkzeuge/auswerten.py` aus dem Ki
 ## Modus `accent`
 
 - Komplette Folge exakt: **9/11** (Enthaltungen zählen als verfehlt; davon Enthaltungen: 0)
-- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2])
+- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2]); streng (¼ des kleinsten Referenz-IOI je Clip): 0.995
 - Interne Grenzen F1: 0.992 bei ±25 ms, **0.992** bei ±50 ms
 - Editierdistanz der Hit-Zahlen, Summe: 4; Zyklus bis auf Rotation richtig: 0/11
 - Kontrollen: 08-gleichfoermig: ambiguous (erwartet ambiguous); 09-nur-drums: no_target (erwartet no_target); feste Gruppen auf Kontrollen: 0
@@ -53,7 +62,7 @@ Werkzeug: `tools/messlauf.py`, Bewertung mit `werkzeuge/auswerten.py` aus dem Ki
 ## Modus `both`
 
 - Komplette Folge exakt: **9/11** (Enthaltungen zählen als verfehlt; davon Enthaltungen: 0)
-- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2])
+- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2]); streng (¼ des kleinsten Referenz-IOI je Clip): 0.995
 - Interne Grenzen F1: 0.992 bei ±25 ms, **0.992** bei ±50 ms
 - Editierdistanz der Hit-Zahlen, Summe: 4; Zyklus bis auf Rotation richtig: 0/11
 - Kontrollen: 08-gleichfoermig: ambiguous (erwartet ambiguous); 09-nur-drums: no_target (erwartet no_target); feste Gruppen auf Kontrollen: 0
@@ -77,7 +86,7 @@ Werkzeug: `tools/messlauf.py`, Bewertung mit `werkzeuge/auswerten.py` aus dem Ki
 ## Modus `both+cycle`
 
 - Komplette Folge exakt: **10/11** (Enthaltungen zählen als verfehlt; davon Enthaltungen: 0)
-- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2])
+- Onset-F1: **0.995** bei ±25 ms, 0.995 bei ±50 ms (tp/fp/fn bei 25 ms: [204, 0, 2]); streng (¼ des kleinsten Referenz-IOI je Clip): 0.995
 - Interne Grenzen F1: 0.992 bei ±25 ms, **0.992** bei ±50 ms
 - Editierdistanz der Hit-Zahlen, Summe: 4; Zyklus bis auf Rotation richtig: 10/11
 - Kontrollen: 08-gleichfoermig: ambiguous (erwartet ambiguous); 09-nur-drums: no_target (erwartet no_target); feste Gruppen auf Kontrollen: 0
@@ -109,23 +118,23 @@ Einzelne Noten bestehen die Präsenzregel absichtlich nie (≥ 3 starke Anschlä
 
 - Als Gitarre angenommene Ereignisse: **0** von 190 Kandidaten
 - Feste Gitarrengruppen: **0** (0.00 pro Minute)
-- Laufzeit der Analyse (JVM, Container, nicht Telefon): 569 ms für 36.0 s Audio
+- Laufzeit der Analyse (JVM, Container, nicht Telefon): 594 ms für 36.0 s Audio
 
 ## Laufzeit pro Prüfriff (JVM, Container)
 
 ```
-01-akzent-332 analysed in 113.8 ms (2.3 s audio)
-02-akzent-323 analysed in 48.2 ms (2.3 s audio)
-03-pausen-und-chugs analysed in 32.9 ms (2.2 s audio)
-04-sieben-ueber-vier analysed in 68.1 ms (3.2 s audio)
-05-doublekick analysed in 53.0 ms (2.2 s audio)
-06-sextolen analysed in 49.9 ms (2.1 s audio)
-07-tempowechsel analysed in 59.3 ms (3.0 s audio)
-08-gleichfoermig analysed in 47.5 ms (2.3 s audio)
-09-nur-drums analysed in 75.1 ms (3.5 s audio)
-10-verkuerztes-ende analysed in 42.6 ms (2.0 s audio)
-11-doppelspur analysed in 43.8 ms (2.4 s audio)
-12-gruppenwechsel analysed in 81.4 ms (3.6 s audio)
-13-echter-metaldrumstem analysed in 43.3 ms (1.8 s audio)
+01-akzent-332 analysed in 135.9 ms (2.3 s audio)
+02-akzent-323 analysed in 70.7 ms (2.3 s audio)
+03-pausen-und-chugs analysed in 42.3 ms (2.2 s audio)
+04-sieben-ueber-vier analysed in 57.7 ms (3.2 s audio)
+05-doublekick analysed in 53.2 ms (2.2 s audio)
+06-sextolen analysed in 35.2 ms (2.1 s audio)
+07-tempowechsel analysed in 43.9 ms (3.0 s audio)
+08-gleichfoermig analysed in 41.7 ms (2.3 s audio)
+09-nur-drums analysed in 51.8 ms (3.5 s audio)
+10-verkuerztes-ende analysed in 29.2 ms (2.0 s audio)
+11-doppelspur analysed in 30.8 ms (2.4 s audio)
+12-gruppenwechsel analysed in 59.4 ms (3.6 s audio)
+13-echter-metaldrumstem analysed in 31.4 ms (1.8 s audio)
 ```
 

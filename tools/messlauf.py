@@ -60,6 +60,7 @@ def main():
     for mode in MODES:
         rows = []
         agg = {tol: [0, 0, 0] for tol in (25, 50)}
+        strict = [0, 0, 0]  # tolerance = a quarter of the clip's smallest reference IOI (protocol, fast passages)
         bnd = {tol: [0, 0, 0] for tol in (25, 50)}
         exact = labeled = abstain = cyc_ok = 0
         edit = 0
@@ -72,6 +73,12 @@ def main():
                 o = res[tol]["onsets"]
                 for k, key in enumerate(("tp", "fp", "fn")):
                     agg[tol][k] += o[key]
+            ref_on = ref["onsets_ms"]
+            if len(ref_on) >= 2:
+                q = max(5, min(b - a for a, b in zip(ref_on, ref_on[1:])) // 4)
+                o = evaluate(ref, pred, q)["onsets"]
+                for k, key in enumerate(("tp", "fp", "fn")):
+                    strict[k] += o[key]
             pseq = [g["hits"] for g in pred["groups"]]
             if ref["status"] == "labeled":
                 labeled += 1
@@ -104,11 +111,19 @@ def main():
                              b25=f1(bnd[25]), b50=f1(bnd[50]), edit=edit, cyc=cyc_ok, neg=neg_groups)
         lines += [f"## Modus `{mode}`", "",
                   f"- Komplette Folge exakt: **{exact}/{labeled}** (Enthaltungen zählen als verfehlt; davon Enthaltungen: {abstain})",
-                  f"- Onset-F1: **{f1(agg[25]):.3f}** bei ±25 ms, {f1(agg[50]):.3f} bei ±50 ms (tp/fp/fn bei 25 ms: {agg[25]})",
+                  f"- Onset-F1: **{f1(agg[25]):.3f}** bei ±25 ms, {f1(agg[50]):.3f} bei ±50 ms (tp/fp/fn bei 25 ms: {agg[25]}); "
+                  f"streng (¼ des kleinsten Referenz-IOI je Clip): {f1(strict):.3f}",
                   f"- Interne Grenzen F1: {f1(bnd[25]):.3f} bei ±25 ms, **{f1(bnd[50]):.3f}** bei ±50 ms",
                   f"- Editierdistanz der Hit-Zahlen, Summe: {edit}; Zyklus bis auf Rotation richtig: {cyc_ok}/{labeled}",
                   f"- Kontrollen: {'; '.join(status_ok)}; feste Gruppen auf Kontrollen: {neg_groups}", "",
                   "| Clip | Referenz | Ausgabe | exakt | Onsets gefunden | Fehlalarme |", "|---|---|---|---|---|---|", *rows, ""]
+
+    table = ["## Ablation (Gruppierungs-Hinweise)", "",
+             "| Modus | Folge exakt | Onset-F1 ±25 ms | Grenzen-F1 ±50 ms | Editierdistanz | Zyklus (rotationsinvariant) | Gruppen auf Kontrollen |",
+             "|---|---|---|---|---|---|---|"]
+    for mode, m in summary.items():
+        table.append(f"| `{mode}` | {m['exact']}/{m['labeled']} | {m['on25']:.3f} | {m['b50']:.3f} | {m['edit']} | {m['cyc']}/{m['labeled']} | {m['neg']} |")
+    lines[4:4] = table + [""]
 
     # DI notes (Guitar-TECHS): one isolated note can never pass the presence rule (>= 3 strong
     # attacks within +-2 s), so the 20 real notes are chained: each cut to 400 ms with a 20 ms
